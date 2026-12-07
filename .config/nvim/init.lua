@@ -292,6 +292,8 @@ rtp:prepend(lazypath)
 --     lint.lua               - nvim-lint linters
 --     autopairs.lua          - auto-close brackets/quotes
 --     gitsigns-keymaps.lua   - extra gitsigns keymaps (requires gitsigns.lua)
+require 'keymaps'
+
 require('lazy').setup({
   { import = 'plugins' },
 }, { ---@diagnostic disable-line: missing-fields
