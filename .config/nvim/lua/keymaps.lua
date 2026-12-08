@@ -1,5 +1,5 @@
--- <F5>: save and run the current file in a terminal split below.
--- Reuses an existing terminal window in the current tab if there is one.
+-- <F5>: save and run the current file in a tmux pane below nvim.
+-- Reuses the pane it opened earlier if it's still alive.
 
 local runners = {
   python = 'python3 %s',
@@ -19,17 +19,23 @@ local runners = {
   java = 'java %s',
 }
 
-local function find_term_win()
-  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-    local buf = vim.api.nvim_win_get_buf(win)
-    if vim.bo[buf].buftype == 'terminal' then
-      local chan = vim.bo[buf].channel
-      -- skip terminals whose job has exited
-      if chan > 0 and vim.fn.jobwait({ chan }, 0)[1] == -1 then
-        return win, chan
-      end
-    end
+local tmux_pane -- id of the tmux pane we opened (e.g. "%5")
+
+local function tmux(args)
+  local cmd = vim.list_extend({ 'tmux' }, args)
+  local out = vim.fn.system(cmd)
+  if vim.v.shell_error ~= 0 then
+    return nil
   end
+  return vim.trim(out)
+end
+
+local function pane_alive(id)
+  if not id then
+    return false
+  end
+  local out = tmux { 'list-panes', '-a', '-F', '#{pane_id}' }
+  return out ~= nil and vim.tbl_contains(vim.split(out, '\n'), id)
 end
 
 local function run_current()
@@ -52,30 +58,25 @@ local function run_current()
 
   local cmd = tmpl:find('%%s') and tmpl:format(vim.fn.shellescape(file)) or tmpl
   local dir = vim.fn.shellescape(vim.fn.expand '%:p:h')
-  local origin = vim.api.nvim_get_current_win()
 
-  local win, chan = find_term_win()
-  if win then
-    vim.api.nvim_win_call(win, function()
-      vim.cmd 'normal! G' -- keep the terminal following output
-    end)
-  else
-    vim.cmd 'belowright 15split'
-    vim.cmd 'terminal'
-    win = vim.api.nvim_get_current_win()
-    chan = vim.bo.channel
+  if vim.env.TMUX == nil or vim.env.TMUX == '' then
+    vim.notify('Not running inside tmux', vim.log.levels.WARN)
+    return
   end
 
-  vim.fn.chansend(chan, 'clear; cd ' .. dir .. ' && ' .. cmd .. '\n')
-  vim.api.nvim_win_call(win, function()
-    vim.cmd 'normal! G'
-  end)
-  if vim.api.nvim_win_is_valid(origin) then
-    vim.api.nvim_set_current_win(origin)
+  local line = 'clear; cd ' .. dir .. ' && ' .. cmd
+  if not pane_alive(tmux_pane) then
+    -- new pane below, without stealing focus from nvim
+    tmux_pane = tmux { 'split-window', '-d', '-v', '-l', '15', '-c', vim.fn.expand '%:p:h', '-P', '-F', '#{pane_id}' }
+    if not tmux_pane then
+      vim.notify('Failed to open tmux pane', vim.log.levels.ERROR)
+      return
+    end
   end
+  tmux { 'send-keys', '-t', tmux_pane, line, 'Enter' }
 end
 
 vim.keymap.set({ 'n', 'i' }, '<F5>', function()
   vim.cmd 'stopinsert'
   run_current()
-end, { desc = 'Run current file in terminal split' })
+end, { desc = 'Run current file in tmux pane' })
