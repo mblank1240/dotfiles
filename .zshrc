@@ -33,6 +33,9 @@ alias g='git'
 alias gs='git status'
 alias lg='lazygit'
 
+# Cheatsheets (nvim, tmux) in yazi
+alias cheat='yazi ~/.config/cheatsheets'
+
 # Markdown viewer (falls back to less if glow isn't installed)
 if command -v glow >/dev/null; then
     alias md='glow -p'

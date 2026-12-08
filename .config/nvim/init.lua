@@ -228,6 +228,29 @@ vim.keymap.set('n', '<leader>e', ':Neotree toggle<cr>')
 vim.keymap.set('n', '<leader>o', ':Neotree focus<cr>')
 vim.keymap.set('n', '<leader>ge', ':Neotree float git_status<cr>')
 
+-- <leader>? opens the nvim cheatsheet in a floating window (q or <Esc> closes it)
+vim.keymap.set('n', '<leader>?', function()
+  local path = vim.fn.expand '~/.config/cheatsheets/nvim-CHEATSHEET-windows.md'
+  local buf = vim.fn.bufadd(path)
+  vim.fn.bufload(buf)
+  local width = math.floor(vim.o.columns * 0.8)
+  local height = math.floor(vim.o.lines * 0.8)
+  local win = vim.api.nvim_open_win(buf, true, {
+    relative = 'editor',
+    width = width,
+    height = height,
+    row = math.floor((vim.o.lines - height) / 2),
+    col = math.floor((vim.o.columns - width) / 2),
+    style = 'minimal',
+    border = 'rounded',
+    title = ' Cheatsheet ',
+  })
+  vim.bo[buf].modifiable = false
+  for _, key in ipairs { 'q', '<Esc>' } do
+    vim.keymap.set('n', key, function() vim.api.nvim_win_close(win, true) end, { buffer = buf, nowait = true })
+  end
+end, { desc = 'Open nvim cheatsheet' })
+
 -- [[ Basic Autocommands ]]
 --  See `:help lua-guide-autocommands`
 
