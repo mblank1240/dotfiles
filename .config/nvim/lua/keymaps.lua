@@ -73,6 +73,9 @@ local function run_current()
       return
     end
   end
+  -- If the pane is scrolled back (copy-mode), send-keys would be interpreted as
+  -- copy-mode commands (search, jump, ...). Cancel it first; errors if not in a mode.
+  tmux { 'send-keys', '-t', tmux_pane, '-X', 'cancel' }
   tmux { 'send-keys', '-t', tmux_pane, line, 'Enter' }
 end
 
